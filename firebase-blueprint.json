@@ -1,0 +1,322 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated parent, caregiver, or doctor account profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "portalMode": {
+          "type": "string",
+          "enum": ["parent", "doctor"]
+        },
+        "clinicName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["parent", "caregiver"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "phoneNumber", "portalMode", "clinicName", "role", "createdAt", "updatedAt"]
+    },
+    "BabyProfile": {
+      "title": "BabyProfile",
+      "description": "Digital baby health card storing demographics, birth attributes, emergency medical info, and parent/doctor links.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "parentPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "assignedDoctorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "assignedDoctorPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["female", "male", "other"]
+        },
+        "bloodGroup": {
+          "type": "string",
+          "enum": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"]
+        },
+        "birthWeightKg": {
+          "type": "number"
+        },
+        "birthHeightCm": {
+          "type": "number"
+        },
+        "allergies": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "emergencyContact": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "pediatricianName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "medicalNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "parentEmail",
+        "parentPhone",
+        "assignedDoctorEmail",
+        "assignedDoctorPhone",
+        "name",
+        "dateOfBirth",
+        "gender",
+        "bloodGroup",
+        "birthWeightKg",
+        "birthHeightCm",
+        "allergies",
+        "emergencyContact",
+        "pediatricianName",
+        "medicalNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaccinationRecord": {
+      "title": "VaccinationRecord",
+      "description": "Scheduled or administered immunization dose for a baby.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentEmail": { "type": "string", "maxLength": 160 },
+        "parentPhone": { "type": "string", "maxLength": 24 },
+        "assignedDoctorEmail": { "type": "string", "maxLength": 160 },
+        "assignedDoctorPhone": { "type": "string", "maxLength": 24 },
+        "babyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vaccineName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "doseLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "recommendedAgeMonths": { "type": "number" },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["completed", "due", "upcoming", "overdue"] },
+        "administeredDate": { "type": "string", "maxLength": 10 },
+        "clinicName": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "createdByUid", "parentEmail", "parentPhone", "assignedDoctorEmail", "assignedDoctorPhone",
+        "babyId", "vaccineName", "doseLabel", "recommendedAgeMonths", "dueDate", "status",
+        "administeredDate", "clinicName", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "GrowthRecord": {
+      "title": "GrowthRecord",
+      "description": "Physical measurement entry tracking height, weight, and head circumference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentEmail": { "type": "string", "maxLength": 160 },
+        "parentPhone": { "type": "string", "maxLength": 24 },
+        "assignedDoctorEmail": { "type": "string", "maxLength": 160 },
+        "assignedDoctorPhone": { "type": "string", "maxLength": 24 },
+        "babyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "ageMonths": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "headCircumferenceCm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "createdByUid", "parentEmail", "parentPhone", "assignedDoctorEmail", "assignedDoctorPhone",
+        "babyId", "recordedDate", "ageMonths", "weightKg", "heightCm", "headCircumferenceCm", "notes",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "WellnessLog": {
+      "title": "WellnessLog",
+      "description": "Daily Fun & Fitness Health Tracker entry covering diet, sleep, sunshine exposure, gut health, and parental interaction.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentEmail": { "type": "string", "maxLength": 160 },
+        "parentPhone": { "type": "string", "maxLength": 24 },
+        "assignedDoctorEmail": { "type": "string", "maxLength": 160 },
+        "assignedDoctorPhone": { "type": "string", "maxLength": 24 },
+        "babyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "logDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "feedingType": { "type": "string", "enum": ["breast_milk", "formula", "solid_food", "mixed"] },
+        "dietNotes": { "type": "string", "maxLength": 250 },
+        "sleepHours": { "type": "number" },
+        "sunshineMinutes": { "type": "number" },
+        "gutHealthStatus": { "type": "string", "enum": ["comfortable", "mild_gas", "constipation", "attention"] },
+        "playActivity": { "type": "string", "maxLength": 150 },
+        "parentalSupportNote": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "createdByUid", "parentEmail", "parentPhone", "assignedDoctorEmail", "assignedDoctorPhone",
+        "babyId", "logDate", "feedingType", "dietNotes", "sleepHours", "sunshineMinutes", "gutHealthStatus",
+        "playActivity", "parentalSupportNote", "createdAt", "updatedAt"
+      ]
+    },
+    "MilestoneRecord": {
+      "title": "MilestoneRecord",
+      "description": "Physical, cognitive, or emotional developmental milestone for a baby.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentEmail": { "type": "string", "maxLength": 160 },
+        "parentPhone": { "type": "string", "maxLength": 24 },
+        "assignedDoctorEmail": { "type": "string", "maxLength": 160 },
+        "assignedDoctorPhone": { "type": "string", "maxLength": 24 },
+        "babyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["physical", "cognitive", "emotional"] },
+        "targetAgeMonths": { "type": "number" },
+        "achieved": { "type": "boolean" },
+        "achievedDate": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "createdByUid", "parentEmail", "parentPhone", "assignedDoctorEmail", "assignedDoctorPhone",
+        "babyId", "title", "category", "targetAgeMonths", "achieved", "achievedDate", "notes",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ReminderRecord": {
+      "title": "ReminderRecord",
+      "description": "Care reminder sent by a pediatrician or system for a parent to review.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentEmail": { "type": "string", "maxLength": 160 },
+        "parentPhone": { "type": "string", "maxLength": 24 },
+        "assignedDoctorEmail": { "type": "string", "maxLength": 160 },
+        "assignedDoctorPhone": { "type": "string", "maxLength": 24 },
+        "babyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["doctor", "parent", "system"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "reminderType": { "type": "string", "enum": ["vaccination", "checkup", "nutrition", "general"] },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["unread", "acknowledged"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "createdByUid", "parentEmail", "parentPhone", "assignedDoctorEmail", "assignedDoctorPhone",
+        "babyId", "senderName", "senderRole", "title", "message", "reminderType", "dueDate", "status",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private parent, caregiver, or doctor user profile isolated to the authenticated owner."
+    },
+    "/babies/{babyId}": {
+      "schema": { "$ref": "#/entities/BabyProfile" },
+      "description": "Baby digital health card accessible to its creator and linked parent/doctor."
+    },
+    "/babies/{babyId}/vaccinations/{vaccinationId}": {
+      "schema": { "$ref": "#/entities/VaccinationRecord" },
+      "description": "Vaccination schedule and completion records scoped to a baby profile."
+    },
+    "/babies/{babyId}/growthRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/GrowthRecord" },
+      "description": "Longitudinal weight, height, and head circumference measurements for a baby."
+    },
+    "/babies/{babyId}/wellnessLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WellnessLog" },
+      "description": "Daily nutrition, sleep, sunshine planner, and gut health logs for a baby."
+    },
+    "/babies/{babyId}/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/MilestoneRecord" },
+      "description": "Developmental milestones across physical, cognitive, and emotional domains."
+    },
+    "/babies/{babyId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderRecord" },
+      "description": "Doctor and care reminders dispatched for parents on a baby profile."
+    }
+  }
+}

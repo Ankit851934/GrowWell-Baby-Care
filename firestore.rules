@@ -1,0 +1,547 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection check endpoint (read-only single doc get)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Primitives
+    // =========================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateStr(d) {
+      return d is string && (d.size() == 0 || (d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function isValidEmailField(e) {
+      return e is string && e.size() <= 160;
+    }
+
+    function isValidPhoneField(p) {
+      return p is string && p.size() <= 24;
+    }
+
+    function hasVerifiedEmailMatch(emailVal) {
+      return emailVal is string
+        && emailVal.size() > 0
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true
+        && emailVal == request.auth.token.email;
+    }
+
+    function hasVerifiedPhoneMatch(phoneVal) {
+      return phoneVal is string
+        && phoneVal.size() > 0
+        && request.auth.token.phone_number != null
+        && phoneVal == request.auth.token.phone_number;
+    }
+
+    function canAccessRecord(data) {
+      return isSignedIn() && (
+        data.ownerId == request.auth.uid
+        || hasVerifiedEmailMatch(data.parentEmail)
+        || hasVerifiedEmailMatch(data.assignedDoctorEmail)
+        || hasVerifiedPhoneMatch(data.parentPhone)
+        || hasVerifiedPhoneMatch(data.assignedDoctorPhone)
+      );
+    }
+
+    function isAuthorizedBabyMember(babyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/babies/$(babyId))
+        && canAccessRecord(get(/databases/$(database)/documents/babies/$(babyId)).data);
+    }
+
+    function babyOwnerMatches(data, babyId) {
+      return data.ownerId == get(/databases/$(database)/documents/babies/$(babyId)).data.ownerId;
+    }
+
+    // =========================================================
+    // Validation Blueprints
+    // =========================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'phoneNumber', 'portalMode',
+          'clinicName', 'role', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phoneNumber', 'photoURL',
+          'portalMode', 'clinicName', 'role', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isValidEmailField(data.email)
+        && isValidPhoneField(data.phoneNumber)
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.portalMode is string && data.portalMode in ['parent', 'doctor']
+        && data.clinicName is string && data.clinicName.size() <= 120
+        && data.role is string && data.role in ['parent', 'caregiver']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBabyProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'name', 'dateOfBirth', 'gender', 'bloodGroup',
+          'birthWeightKg', 'birthHeightCm', 'allergies', 'emergencyContact',
+          'pediatricianName', 'medicalNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'name', 'dateOfBirth', 'gender', 'bloodGroup',
+          'birthWeightKg', 'birthHeightCm', 'allergies', 'emergencyContact',
+          'pediatricianName', 'medicalNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidEmailField(data.parentEmail)
+        && isValidPhoneField(data.parentPhone)
+        && isValidEmailField(data.assignedDoctorEmail)
+        && isValidPhoneField(data.assignedDoctorPhone)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidDateStr(data.dateOfBirth)
+        && data.gender is string && data.gender in ['female', 'male', 'other']
+        && data.bloodGroup is string && data.bloodGroup in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown']
+        && data.birthWeightKg is number && data.birthWeightKg > 0 && data.birthWeightKg <= 15
+        && data.birthHeightCm is number && data.birthHeightCm > 0 && data.birthHeightCm <= 100
+        && data.allergies is string && data.allergies.size() <= 300
+        && data.emergencyContact is string && data.emergencyContact.size() <= 150
+        && data.pediatricianName is string && data.pediatricianName.size() <= 120
+        && data.medicalNotes is string && data.medicalNotes.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedSubfields(data, babyId) {
+      return isValidId(data.ownerId)
+        && isValidId(data.createdByUid)
+        && isValidEmailField(data.parentEmail)
+        && isValidPhoneField(data.parentPhone)
+        && isValidEmailField(data.assignedDoctorEmail)
+        && isValidPhoneField(data.assignedDoctorPhone)
+        && isValidId(data.babyId)
+        && data.babyId == babyId
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaccinationRecord(data, babyId) {
+      return data.keys().hasAll([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'vaccineName', 'doseLabel', 'recommendedAgeMonths',
+          'dueDate', 'status', 'administeredDate', 'clinicName', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'vaccineName', 'doseLabel', 'recommendedAgeMonths',
+          'dueDate', 'status', 'administeredDate', 'clinicName', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidSharedSubfields(data, babyId)
+        && data.vaccineName is string && data.vaccineName.size() >= 1 && data.vaccineName.size() <= 100
+        && data.doseLabel is string && data.doseLabel.size() >= 1 && data.doseLabel.size() <= 60
+        && data.recommendedAgeMonths is number && data.recommendedAgeMonths >= 0 && data.recommendedAgeMonths <= 60
+        && isValidDateStr(data.dueDate)
+        && data.status is string && data.status in ['completed', 'due', 'upcoming', 'overdue']
+        && isValidOptionalDateStr(data.administeredDate)
+        && data.clinicName is string && data.clinicName.size() <= 120
+        && data.notes is string && data.notes.size() <= 300;
+    }
+
+    function isValidGrowthRecord(data, babyId) {
+      return data.keys().hasAll([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'recordedDate', 'ageMonths',
+          'weightKg', 'heightCm', 'headCircumferenceCm', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'recordedDate', 'ageMonths',
+          'weightKg', 'heightCm', 'headCircumferenceCm', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidSharedSubfields(data, babyId)
+        && isValidDateStr(data.recordedDate)
+        && data.ageMonths is number && data.ageMonths >= 0 && data.ageMonths <= 60
+        && data.weightKg is number && data.weightKg > 0 && data.weightKg <= 40
+        && data.heightCm is number && data.heightCm > 0 && data.heightCm <= 150
+        && data.headCircumferenceCm is number && data.headCircumferenceCm > 0 && data.headCircumferenceCm <= 70
+        && data.notes is string && data.notes.size() <= 300;
+    }
+
+    function isValidWellnessLog(data, babyId) {
+      return data.keys().hasAll([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'logDate', 'feedingType', 'dietNotes',
+          'sleepHours', 'sunshineMinutes', 'gutHealthStatus',
+          'playActivity', 'parentalSupportNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'logDate', 'feedingType', 'dietNotes',
+          'sleepHours', 'sunshineMinutes', 'gutHealthStatus',
+          'playActivity', 'parentalSupportNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidSharedSubfields(data, babyId)
+        && isValidDateStr(data.logDate)
+        && data.feedingType is string && data.feedingType in ['breast_milk', 'formula', 'solid_food', 'mixed']
+        && data.dietNotes is string && data.dietNotes.size() <= 250
+        && data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24
+        && data.sunshineMinutes is number && data.sunshineMinutes >= 0 && data.sunshineMinutes <= 300
+        && data.gutHealthStatus is string && data.gutHealthStatus in ['comfortable', 'mild_gas', 'constipation', 'attention']
+        && data.playActivity is string && data.playActivity.size() <= 150
+        && data.parentalSupportNote is string && data.parentalSupportNote.size() <= 250;
+    }
+
+    function isValidMilestoneRecord(data, babyId) {
+      return data.keys().hasAll([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'title', 'category', 'targetAgeMonths',
+          'achieved', 'achievedDate', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'title', 'category', 'targetAgeMonths',
+          'achieved', 'achievedDate', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidSharedSubfields(data, babyId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category in ['physical', 'cognitive', 'emotional']
+        && data.targetAgeMonths is number && data.targetAgeMonths >= 0 && data.targetAgeMonths <= 48
+        && data.achieved is bool
+        && isValidOptionalDateStr(data.achievedDate)
+        && data.notes is string && data.notes.size() <= 250;
+    }
+
+    function isValidReminderRecord(data, babyId) {
+      return data.keys().hasAll([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'senderName', 'senderRole', 'title', 'message',
+          'reminderType', 'dueDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'createdByUid', 'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'babyId', 'senderName', 'senderRole', 'title', 'message',
+          'reminderType', 'dueDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidSharedSubfields(data, babyId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.senderRole is string && data.senderRole in ['doctor', 'parent', 'system']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.reminderType is string && data.reminderType in ['vaccination', 'checkup', 'nutrition', 'general']
+        && isValidDateStr(data.dueDate)
+        && data.status is string && data.status in ['unread', 'acknowledged'];
+    }
+
+    // =========================================================
+    // Collection Rules
+    // =========================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().role == 'parent'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'phoneNumber', 'photoURL', 'portalMode', 'clinicName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /babies/{babyId} {
+      allow get: if isValidId(babyId) && canAccessRecord(existing());
+      allow list: if canAccessRecord(resource.data);
+      allow create: if isSignedIn()
+        && isValidId(babyId)
+        && isValidBabyProfile(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(babyId)
+        && canAccessRecord(existing())
+        && isValidBabyProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone',
+          'name', 'dateOfBirth', 'gender', 'bloodGroup',
+          'birthWeightKg', 'birthHeightCm', 'allergies',
+          'emergencyContact', 'pediatricianName', 'medicalNotes', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(babyId) && existing().ownerId == request.auth.uid;
+
+      // Subcollection: Vaccinations
+      match /vaccinations/{vaccinationId} {
+        allow get: if isValidId(babyId)
+          && isValidId(vaccinationId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+        allow list: if canAccessRecord(resource.data);
+        allow create: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(vaccinationId)
+          && isValidVaccinationRecord(incoming(), babyId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && babyOwnerMatches(incoming(), babyId);
+        allow update: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(vaccinationId)
+          && isValidVaccinationRecord(incoming(), babyId)
+          && canAccessRecord(existing())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().babyId == existing().babyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && (
+            (
+              existing().status != 'completed'
+              && incoming().status == 'completed'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'administeredDate', 'clinicName', 'notes', 'updatedAt'
+              ])
+            )
+            || (
+              existing().status != 'completed'
+              && incoming().status != 'completed'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'vaccineName', 'doseLabel', 'recommendedAgeMonths', 'dueDate',
+                'status', 'clinicName', 'notes', 'updatedAt'
+              ])
+            )
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(babyId)
+          && isValidId(vaccinationId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+      }
+
+      // Subcollection: Growth Records
+      match /growthRecords/{recordId} {
+        allow get: if isValidId(babyId)
+          && isValidId(recordId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+        allow list: if canAccessRecord(resource.data);
+        allow create: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(recordId)
+          && isValidGrowthRecord(incoming(), babyId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && babyOwnerMatches(incoming(), babyId);
+        allow update: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(recordId)
+          && isValidGrowthRecord(incoming(), babyId)
+          && canAccessRecord(existing())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().babyId == existing().babyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'recordedDate', 'ageMonths', 'weightKg', 'heightCm',
+              'headCircumferenceCm', 'notes', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(babyId)
+          && isValidId(recordId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+      }
+
+      // Subcollection: Daily Wellness Logs
+      match /wellnessLogs/{logId} {
+        allow get: if isValidId(babyId)
+          && isValidId(logId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+        allow list: if canAccessRecord(resource.data);
+        allow create: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(logId)
+          && isValidWellnessLog(incoming(), babyId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && babyOwnerMatches(incoming(), babyId);
+        allow update: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(logId)
+          && isValidWellnessLog(incoming(), babyId)
+          && canAccessRecord(existing())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().babyId == existing().babyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'logDate', 'feedingType', 'dietNotes', 'sleepHours',
+              'sunshineMinutes', 'gutHealthStatus', 'playActivity',
+              'parentalSupportNote', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(babyId)
+          && isValidId(logId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+      }
+
+      // Subcollection: Developmental Milestones
+      match /milestones/{milestoneId} {
+        allow get: if isValidId(babyId)
+          && isValidId(milestoneId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+        allow list: if canAccessRecord(resource.data);
+        allow create: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(milestoneId)
+          && isValidMilestoneRecord(incoming(), babyId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && babyOwnerMatches(incoming(), babyId);
+        allow update: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(milestoneId)
+          && isValidMilestoneRecord(incoming(), babyId)
+          && canAccessRecord(existing())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().babyId == existing().babyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'achieved', 'achievedDate', 'notes', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'targetAgeMonths', 'achieved',
+              'achievedDate', 'notes', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(babyId)
+          && isValidId(milestoneId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+      }
+
+      // Subcollection: Parent & Doctor Care Reminders
+      match /reminders/{reminderId} {
+        allow get: if isValidId(babyId)
+          && isValidId(reminderId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+        allow list: if canAccessRecord(resource.data);
+        allow create: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(reminderId)
+          && isValidReminderRecord(incoming(), babyId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && babyOwnerMatches(incoming(), babyId);
+        allow update: if isSignedIn()
+          && isValidId(babyId)
+          && isValidId(reminderId)
+          && isValidReminderRecord(incoming(), babyId)
+          && canAccessRecord(existing())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().babyId == existing().babyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isAuthorizedBabyMember(babyId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'message', 'reminderType', 'dueDate', 'status', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'parentEmail', 'parentPhone', 'assignedDoctorEmail', 'assignedDoctorPhone', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(babyId)
+          && isValidId(reminderId)
+          && canAccessRecord(existing())
+          && isAuthorizedBabyMember(babyId);
+      }
+    }
+  }
+}

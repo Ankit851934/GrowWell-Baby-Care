@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root {
+  --gw-teal: #0f766e;
+  --gw-teal-dark: #115e59;
+  --gw-bg: #f8fafc;
+  --gw-surface: #ffffff;
+  --gw-border: #e2e8f0;
+  --gw-text: #0f172a;
+  --gw-muted: #64748b;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: var(--gw-bg);
+    color: var(--gw-text);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.gw-card {
+  background-color: var(--gw-surface);
+  border: 1px solid var(--gw-border);
+  border-radius: 0.75rem;
+}
+
+.gw-hero-title {
+  font-size: clamp(2.125rem, 4vw, 3.25rem);
+  text-wrap: balance;
+}
+
+@keyframes gwFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gwPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gwBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gwDrawLine {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.gw-fade-up {
+  animation: gwFadeUp 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gw-delay-1 {
+  animation-delay: 70ms;
+}
+
+.gw-delay-2 {
+  animation-delay: 140ms;
+}
+
+.gw-delay-3 {
+  animation-delay: 210ms;
+}
+
+.gw-delay-4 {
+  animation-delay: 280ms;
+}
+
+.gw-panel-in {
+  animation: gwPanelIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gw-backdrop-in {
+  animation: gwBackdropIn 180ms ease-out both;
+}
+
+.gw-card-lift {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease;
+}
+
+@media (hover: hover) {
+  .gw-card-lift:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1;
+  }
+
+  .gw-card-lift:hover .gw-img-zoom {
+    transform: scale(1.03);
+  }
+}
+
+.gw-img-zoom {
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gw-btn-press {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease;
+}
+
+.gw-btn-press:active {
+  transform: scale(0.98);
+}
+
+.gw-chart-line {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: gwDrawLine 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .gw-fade-up,
+  .gw-panel-in,
+  .gw-backdrop-in,
+  .gw-chart-line {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .gw-card-lift,
+  .gw-img-zoom,
+  .gw-btn-press {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background-color: #ffffff;
+  }
+}
